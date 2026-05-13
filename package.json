@@ -1,0 +1,33 @@
+{
+  "name": "face-auth-demo",
+  "version": "1.0.0",
+  "description": "Face Authentication for Web Applications - Demo cuoi ky BMTT N01 G04 (Topic 2)",
+  "main": "server/server.js",
+  "scripts": {
+    "start": "node server/server.js",
+    "dev": "node --watch server/server.js",
+    "download-models": "node scripts/download-models.js",
+    "wipe-db": "node scripts/wipe-db.js"
+  },
+  "keywords": [
+    "face-authentication",
+    "face-api.js",
+    "liveness-detection",
+    "biometric",
+    "security"
+  ],
+  "author": "Nhom 4 - N01 - 52300199, 52300200, 52300209",
+  "license": "MIT",
+  "dependencies": {
+    "bcryptjs": "^2.4.3",
+    "better-sqlite3": "^11.3.0",
+    "cookie-parser": "^1.4.7",
+    "cors": "^2.8.5",
+    "dotenv": "^16.4.5",
+    "express": "^4.21.0",
+    "express-rate-limit": "^7.4.0",
+    "helmet": "^8.0.0",
+    "jsonwebtoken": "^9.0.2",
+    "morgan": "^1.10.0"
+  }
+}

@@ -1,0 +1,75 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Đăng ký - Face Auth Demo</title>
+  <link rel="stylesheet" href="/css/style.css">
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <script defer src="https://cdn.jsdelivr.net/npm/face-api.js@0.22.2/dist/face-api.min.js"></script>
+  <script defer src="/js/utils.js"></script>
+  <script defer src="/js/nav.js"></script>
+  <script defer src="/js/register.js"></script>
+</head>
+<body>
+  <header class="nav">
+    <div class="brand"><a href="/" style="color:inherit;text-decoration:none">Face Auth <span class="badge">BMTT N01-G04</span></a></div>
+    <nav class="links">
+      <a href="/how-it-works.html">Cơ chế</a>
+      <a href="/attack-demo.html">Demo tấn công</a>
+      <a href="/login.html">Đăng nhập</a>
+    </nav>
+  </header>
+
+  <main class="container">
+    <div class="grid-2">
+      <div class="card">
+        <h2>Tạo tài khoản mới</h2>
+        <p class="muted">Hệ thống sẽ chụp <strong>5 mẫu khuôn mặt</strong> từ webcam để tạo một face embedding 128 chiều trung bình, mã hóa AES-256-GCM và lưu vào server. Không có ảnh gốc nào được lưu lại.</p>
+
+        <form id="form" onsubmit="return false;">
+          <div class="field">
+            <label for="username">Tên đăng nhập</label>
+            <input id="username" type="text" autocomplete="username" required minlength="3" maxlength="32" pattern="[a-zA-Z0-9_.\-]+">
+          </div>
+          <div class="field">
+            <label for="fullName">Họ và tên</label>
+            <input id="fullName" type="text" autocomplete="name" maxlength="64">
+          </div>
+          <div class="field">
+            <label for="password">Mật khẩu (tối thiểu 6 ký tự)</label>
+            <input id="password" type="password" autocomplete="new-password" required minlength="6">
+          </div>
+
+          <div id="status" class="status muted">Đang chờ khởi tạo camera...</div>
+
+          <div style="display:flex; gap:8px; margin-top:14px; flex-wrap:wrap;">
+            <button id="capture" class="btn" disabled>Chụp khuôn mặt (0/5)</button>
+            <button id="reset" class="btn secondary" type="button">Chụp lại từ đầu</button>
+            <button id="submit" class="btn success" disabled>Hoàn tất đăng ký</button>
+          </div>
+          <div class="bar" style="margin-top:14px"><span id="bar" style="width:0%"></span></div>
+        </form>
+      </div>
+
+      <div class="card">
+        <div class="cam-wrap">
+          <video id="video" autoplay muted playsinline></video>
+          <canvas id="overlay"></canvas>
+          <div class="cam-overlay">
+            <div id="hint" class="challenge-banner">Đang chờ mở camera...</div>
+          </div>
+        </div>
+        <p class="muted" style="margin-top:12px">
+          Mẹo: ngồi ở nơi đủ ánh sáng, nhìn thẳng vào camera, và đổi tư thế mỗi lần chụp
+          (nghiêng đầu nhẹ, cười nhẹ, mím môi) để embedding có tính tổng quát hơn.
+        </p>
+      </div>
+    </div>
+
+    <div style="text-align:center; margin-top: 16px;">
+      <a class="muted" href="/login.html">Đã có tài khoản? Đăng nhập tại đây &rarr;</a>
+    </div>
+  </main>
+</body>
+</html>

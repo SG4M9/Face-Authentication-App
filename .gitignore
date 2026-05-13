@@ -1,0 +1,9 @@
+node_modules/
+.env
+server/db/*.sqlite
+server/db/*.sqlite-journal
+public/models/*.shard*
+public/models/*.bin
+public/models/*-weights_manifest.json
+*.log
+.DS_Store

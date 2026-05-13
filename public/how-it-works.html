@@ -1,0 +1,271 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Cơ chế hoạt động - Face Auth Demo</title>
+  <link rel="stylesheet" href="/css/style.css">
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono&display=swap" rel="stylesheet">
+  <script defer src="/js/utils.js"></script>
+  <script defer src="/js/nav.js"></script>
+</head>
+<body>
+  <header class="nav">
+    <div class="brand"><a href="/" style="color:inherit;text-decoration:none">Face Auth <span class="badge">BMTT N01-G04</span></a></div>
+    <nav class="links">
+      <a href="/attack-demo.html">Demo tấn công</a>
+      <a href="/register.html">Đăng ký</a>
+      <a href="/login.html">Đăng nhập</a>
+    </nav>
+  </header>
+
+  <main class="container">
+    <div class="card">
+      <h2>📖 Cơ chế hoạt động của hệ thống</h2>
+      <p class="muted">
+        Trang này giải thích trực quan kiến trúc xác thực khuôn mặt của demo,
+        ánh xạ trực tiếp với các mục trong báo cáo giữa kỳ. Mục tiêu: cho người
+        xem hiểu nhanh từng giai đoạn của pipeline mà không cần đọc code.
+      </p>
+    </div>
+
+    <!-- Pipeline 4 giai đoạn -->
+    <div class="card" style="margin-top:18px;">
+      <h2>1. Pipeline xác thực 4 giai đoạn</h2>
+      <p class="muted">Theo báo cáo giữa kỳ mục 3.3 - một hệ thống Face Authentication hiện đại gồm 4 bước:</p>
+
+      <div class="pipeline">
+        <div class="pipe-step">
+          <div class="pipe-num">1</div>
+          <h3>Face Detection</h3>
+          <div class="pipe-tech">TinyFaceDetector (~190 KB)</div>
+          <p>Xác định <strong>vị trí</strong> khuôn mặt trong khung hình. Trả về bounding box + score.</p>
+          <code>detectSingleFace(video)</code>
+        </div>
+
+        <div class="pipe-arrow">→</div>
+
+        <div class="pipe-step">
+          <div class="pipe-num">2</div>
+          <h3>Face Alignment</h3>
+          <div class="pipe-tech">FaceLandmark68Net (~360 KB)</div>
+          <p>Trích xuất <strong>68 điểm mốc</strong> (mắt, mũi, miệng, viền). Dùng cho EAR (chớp mắt) và head pose.</p>
+          <code>.withFaceLandmarks()</code>
+        </div>
+
+        <div class="pipe-arrow">→</div>
+
+        <div class="pipe-step">
+          <div class="pipe-num">3</div>
+          <h3>Feature Extraction</h3>
+          <div class="pipe-tech">FaceRecognitionNet (~6.4 MB)</div>
+          <p>Nén khuôn mặt thành <strong>vector 128 chiều</strong> (FaceNet-style embedding). Cùng người → vector gần nhau.</p>
+          <code>.withFaceDescriptor()</code>
+        </div>
+
+        <div class="pipe-arrow">→</div>
+
+        <div class="pipe-step">
+          <div class="pipe-num">4</div>
+          <h3>Face Matching</h3>
+          <div class="pipe-tech">Khoảng cách Euclidean</div>
+          <p>So embedding mới với embedding đã lưu. <strong>distance ≤ 0.45</strong> → match → cấp JWT.</p>
+          <code>compareFaces(stored, candidate)</code>
+        </div>
+      </div>
+    </div>
+
+    <!-- Liveness Detection -->
+    <div class="card" style="margin-top:18px;">
+      <h2>2. Liveness Detection (chống giả mạo)</h2>
+      <p class="muted">
+        Đây là lớp bảo vệ <strong>quan trọng nhất</strong> theo báo cáo mục 7.1.
+        Pipeline phát hiện khuôn mặt 2D mặc định không phân biệt được người thật với ảnh in / video phát lại
+        (báo cáo mục 5.1 - "design flaw"). Liveness là PAD (Presentation Attack Detection).
+      </p>
+
+      <div class="howto-grid">
+        <div class="howto-card">
+          <h3>👁️ Blink Detection</h3>
+          <p>Tính <strong>Eye Aspect Ratio</strong> từ 6 điểm mốc của mỗi mắt:</p>
+          <pre>EAR = (||p2-p6|| + ||p3-p5||) / (2·||p1-p4||)</pre>
+          <p class="muted">EAR sụt giảm so với baseline cá nhân hóa → mắt đang nhắm. Yêu cầu ≥ 2 lần chớp mắt.</p>
+          <p class="muted"><strong>Chống:</strong> Ảnh in (không chớp được).</p>
+        </div>
+
+        <div class="howto-card">
+          <h3>😊 Expression CNN</h3>
+          <p>Dùng <code>FaceExpressionNet</code> phân loại 7 biểu cảm. Yêu cầu probability <code>happy ≥ 0.7</code>.</p>
+          <p class="muted"><strong>Chống:</strong> Replay video không có cười tự nhiên đúng lúc.</p>
+        </div>
+
+        <div class="howto-card">
+          <h3>↔️ Head Pose</h3>
+          <p>Tính tỷ lệ vị trí mũi so với tâm bounding box:</p>
+          <pre>yaw   = (noseX - cx) / faceWidth
+pitch = (noseY - cy) / faceHeight</pre>
+          <p class="muted"><strong>Chống:</strong> Ảnh in (không xoay được đầu theo lệnh).</p>
+        </div>
+
+        <div class="howto-card">
+          <h3>🎲 Random Challenge Order</h3>
+          <p>Mỗi phiên login chọn <strong>3 challenges ngẫu nhiên</strong> theo thứ tự ngẫu nhiên.</p>
+          <p class="muted"><strong>Chống:</strong> Replay attack - video pre-record không khớp được với câu lệnh chưa biết trước.</p>
+        </div>
+      </div>
+    </div>
+
+    <!-- Passive CNN-based PAD -->
+    <div class="card" style="margin-top:18px;">
+      <h2>2bis. Passive Liveness - CNN-based PAD <span class="badge">Upgrade</span></h2>
+      <p class="muted">
+        Lớp <strong>thụ động</strong> bổ sung cho Active Liveness ở trên. Không yêu cầu người dùng làm thêm
+        thử thách - chạy <em>song song</em> trong quá trình xác thực. Dựa trên ý tưởng:
+        <em>"Live face có vi-chuyển động và phản xạ da khiến deep CNN feature dao động theo thời gian;
+        ảnh in/video tĩnh thì gần như không đổi."</em>
+        (Liu et al., CVPR 2018).
+      </p>
+
+      <p class="muted">
+        Lớp này dùng <strong>hai tín hiệu thụ động độc lập</strong>, phải pass <em>cả hai</em>:
+        (1) Phương sai feature ResNet-34 (chống ảnh hoàn toàn tĩnh),
+        (2) Laplacian variance trên face crop (chống phone screen / print có chuyển động).
+      </p>
+
+      <div class="howto-grid">
+        <div class="howto-card">
+          <h3>🧠 Signal 1: CNN Feature Variance</h3>
+          <p>Tái sử dụng <strong>FaceRecognitionNet</strong> (ResNet-34 derivative, train trên VGGFace2 với triplet loss). Trong cửa sổ 4-12 frame, tính khoảng cách cosine trung bình từng cặp embedding 128-D:</p>
+          <pre>meanCos = (1/C(n,2)) · Σ (1 - d_i · d_j)</pre>
+          <p class="muted">Default threshold <code>0.0008</code>. <strong>Bắt:</strong> ảnh in/màn hình giữ tuyệt đối yên.
+          <strong>Yếu khi:</strong> kẻ tấn công cầm phone hơi rung → variance vẫn cao.</p>
+        </div>
+
+        <div class="howto-card">
+          <h3>📷 Signal 2: Texture Sharpness (Laplacian)</h3>
+          <p>Crop face 128×128 mỗi 200ms, tính phương sai sau khi áp Laplacian 8-tap kernel:</p>
+          <pre>L(x,y) = 8·I(x,y) - Σ I(neighbors)
+sharpness = Var(L)</pre>
+          <p class="muted">Da thật có pore/hair micro-texture ⇒ Var(L) cao (500-3000).
+          Phone screen qua webcam smooth bởi pixel grid ⇒ Var(L) thấp (50-300).
+          Default threshold <code>80</code>.</p>
+        </div>
+
+        <div class="howto-card">
+          <h3>🗳️ 2/3 Majority Voting</h3>
+          <p>Mỗi signal vote pass/fail độc lập. Cần <strong>≥ 2/3 vote pass</strong> để accept.</p>
+          <p class="muted">
+            • Print giấy tĩnh: CNN+texture fail (sat có thể pass) → 1/3 → <strong>reject</strong><br>
+            • Phone replay: thường ≥ 2 signal fail → reject<br>
+            • Real face cross-lighting: sat có thể fail nhưng CNN+texture pass → 2/3 → <strong>accept</strong>
+          </p>
+          <p class="muted">Server tự re-check cả 3 signal với env threshold → tính lại vote → chống client tự nới ngưỡng.</p>
+        </div>
+
+        <div class="howto-card">
+          <h3>⚡ Zero ML overhead</h3>
+          <p>Không inference CNN bổ sung: descriptor đã có sẵn từ face match, Laplacian chỉ là phép convolution 3×3 trên 128×128 ≈ <strong>0.5 ms/frame</strong> trên CPU thông thường.</p>
+          <p class="muted"><strong>Tham chiếu:</strong> Pech-Pacheco et al. (ICPR 2000) - Laplacian variance làm focus measure;
+          Liu et al. (CVPR 2018) - temporal CNN features for FAS.</p>
+        </div>
+      </div>
+
+      <p class="muted" style="margin-top:12px; font-size:13px;">
+        <strong>Trang bị:</strong> face-api.js 0.22.2 (bundle TF.js 1.7 + FaceRecognitionNet) + Canvas2D ImageData API.
+        Không phụ thuộc CDN hay model file bổ sung - chạy hoàn toàn offline.
+      </p>
+    </div>
+
+    <!-- Defense in Depth -->
+    <div class="card" style="margin-top:18px;">
+      <h2>3. Defense in Depth - 3 lớp xác thực</h2>
+      <p class="muted">Báo cáo mục 7.3 - Multi-Factor Authentication. Kẻ tấn công phải vượt cả 3 lớp:</p>
+
+      <div class="layers">
+        <div class="layer">
+          <div class="layer-icon">🔑</div>
+          <div class="layer-info">
+            <h3>Lớp 1: Mật khẩu (something you know)</h3>
+            <p class="muted">bcrypt (cost 12). Sai 5 lần → khóa tài khoản 5 phút (trừ admin).</p>
+          </div>
+        </div>
+        <div class="layer">
+          <div class="layer-icon">🎭</div>
+          <div class="layer-info">
+            <h3>Lớp 2: Liveness (something you do)</h3>
+            <p class="muted">Chuỗi 3 challenges ngẫu nhiên: chớp mắt + 2 trong số (cười / xoay / gật / há miệng). Server validate plausibility (duration ≥ 2.5s, không trùng, đúng pool).</p>
+          </div>
+        </div>
+        <div class="layer">
+          <div class="layer-icon">👤</div>
+          <div class="layer-info">
+            <h3>Lớp 3: Khuôn mặt (something you are)</h3>
+            <p class="muted">FaceNet 128-D embedding, Euclidean distance ≤ 0.45. Embedding mã hóa AES-256-GCM trước khi lưu DB.</p>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Privacy by Design -->
+    <div class="card" style="margin-top:18px;">
+      <h2>4. Privacy by Design</h2>
+      <p class="muted">Báo cáo mục 7.2 - dữ liệu sinh trắc học không thể thay đổi nên một lần lộ là vĩnh viễn:</p>
+      <ul>
+        <li><strong>Không lưu ảnh gốc</strong> - chỉ lưu vector 128 chiều (không khôi phục lại được khuôn mặt từ embedding).</li>
+        <li><strong>AES-256-GCM</strong> mã hóa embedding trước khi lưu SQLite. IV ngẫu nhiên 12 byte mỗi lần. Auth tag 16 byte chống tampering.</li>
+        <li><strong>bcrypt cost 12</strong> cho mật khẩu - chậm có chủ đích để chống brute-force GPU.</li>
+        <li><strong>JWT cookie httpOnly</strong> - JS client không đọc được token, chống XSS đánh cắp session.</li>
+        <li><strong>Audit log</strong> mọi sự kiện (đăng ký / đăng nhập / spoof bị chặn) để forensic.</li>
+      </ul>
+    </div>
+
+    <!-- CIA Triad -->
+    <div class="card" style="margin-top:18px;">
+      <h2>5. Mapping CIA Triad</h2>
+      <p class="muted">Theo báo cáo mục 6 - các biện pháp bảo vệ ánh xạ vào 3 trụ cột bảo mật:</p>
+      <table>
+        <thead><tr><th style="width:140px;">Tính chất</th><th>Tác động khi bị tấn công</th><th>Biện pháp trong demo</th></tr></thead>
+        <tbody>
+          <tr>
+            <td><strong>Confidentiality</strong> (Bảo mật)</td>
+            <td>Lộ embedding sinh trắc học → vĩnh viễn không khôi phục được</td>
+            <td>AES-256-GCM mã hóa embedding, bcrypt mật khẩu, không lưu ảnh gốc</td>
+          </tr>
+          <tr>
+            <td><strong>Integrity</strong> (Toàn vẹn)</td>
+            <td>Sửa audit log, giả mạo identity, mở/vay tiền dưới danh tính nạn nhân</td>
+            <td>Audit log mọi sự kiện, JWT có chữ ký, GCM auth tag chống tamper</td>
+          </tr>
+          <tr>
+            <td><strong>Availability</strong> (Sẵn sàng)</td>
+            <td>Brute-force lockout user hợp lệ → self-DoS</td>
+            <td>Rate limiter (per-IP), admin miễn lockout, helmet headers</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+
+    <!-- Hạn chế -->
+    <div class="card" style="margin-top:18px;">
+      <h2>6. Hạn chế & hướng phát triển</h2>
+      <p class="muted">
+        Liveness chạy <strong>client-side</strong> nên kẻ tấn công có DevTools có thể đọc source và submit
+        payload giả lập. Server đã có plausibility check (xem trang
+        <a href="/attack-demo.html">Demo tấn công</a>) nhưng không thay thế hoàn toàn server-side liveness.
+      </p>
+      <p class="muted">
+        Giải pháp triệt để: chuyển face-api.js sang server-side (Python + InsightFace), client chỉ stream video.
+        Hoặc dùng challenge token có chữ ký từ server (anti-replay nonce).
+      </p>
+      <p class="muted">
+        <strong>Không chống được Deepfake realtime</strong> - cần NIR/Depth sensor (Apple Face ID) - nằm ngoài phạm vi của webcam thông thường.
+      </p>
+    </div>
+
+    <div style="text-align:center; margin: 24px 0;">
+      <a class="btn" href="/register.html">Bắt đầu trải nghiệm</a>
+      <a class="btn secondary" href="/attack-demo.html" style="margin-left:8px;">Xem demo tấn công</a>
+    </div>
+  </main>
+</body>
+</html>

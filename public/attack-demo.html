@@ -1,0 +1,62 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Demo Tấn Công - Face Auth Demo</title>
+  <link rel="stylesheet" href="/css/style.css">
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono&display=swap" rel="stylesheet">
+  <script defer src="/js/utils.js"></script>
+  <script defer src="/js/nav.js"></script>
+  <script defer src="/js/attack-demo.js"></script>
+</head>
+<body>
+  <header class="nav">
+    <div class="brand"><a href="/" style="color:inherit;text-decoration:none">Face Auth <span class="badge">BMTT N01-G04</span></a></div>
+    <nav class="links">
+      <a href="/how-it-works.html">Cơ chế</a>
+      <a href="/register.html">Đăng ký</a>
+      <a href="/login.html">Đăng nhập</a>
+    </nav>
+  </header>
+
+  <main class="container">
+    <div class="card">
+      <h2>🎯 Demo các kịch bản tấn công</h2>
+      <p class="muted">
+        Trang này mô phỏng các kịch bản tấn công <strong>không cần webcam</strong>
+        bằng cách gọi trực tiếp tới <code>POST /api/login</code> với payload độc hại.
+        Mỗi kịch bản minh họa một <strong>vector tấn công</strong> và <strong>lớp bảo vệ tương ứng</strong>
+        của hệ thống. Đây là cách trực quan nhất để chứng minh
+        <strong>defense in depth</strong> theo báo cáo giữa kỳ.
+      </p>
+
+      <div class="grid-2" style="margin-top:16px;">
+        <div class="field">
+          <label for="targetUsername">Tên đăng nhập mục tiêu (kẻ tấn công đã có)</label>
+          <input id="targetUsername" type="text" placeholder="vd: alice">
+        </div>
+        <div class="field">
+          <label for="targetPassword">Mật khẩu mục tiêu (kẻ tấn công đã có)</label>
+          <input id="targetPassword" type="password" placeholder="vd: secret123">
+        </div>
+      </div>
+      <p class="muted" style="margin: -4px 0 8px; font-size: 13px;">
+        Giả định: kẻ tấn công đã đánh cắp được username + mật khẩu (qua phishing,
+        keylogger, data breach...). Câu hỏi: hệ thống còn chặn được không?
+      </p>
+    </div>
+
+    <div id="scenarios" class="scenarios"></div>
+
+    <div class="card" style="margin-top:18px;">
+      <h2>📊 Tổng kết kết quả</h2>
+      <div id="summary"></div>
+      <p class="muted" style="font-size:13px; margin-top:12px;">
+        Lưu ý: bài kiểm tra này KHÔNG chứng minh hệ thống chống được mọi attack.
+        Để chống Deepfake realtime, cần NIR/Depth sensor (Apple Face ID) - đã đề cập trong báo cáo giữa kỳ mục 7.
+      </p>
+    </div>
+  </main>
+</body>
+</html>

@@ -1,0 +1,72 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Bảng điều khiển - Face Auth Demo</title>
+  <link rel="stylesheet" href="/css/style.css">
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <script defer src="/js/utils.js"></script>
+  <script defer src="/js/nav.js"></script>
+  <script defer src="/js/dashboard.js"></script>
+</head>
+<body>
+  <header class="nav">
+    <div class="brand"><a href="/" style="color:inherit;text-decoration:none">Face Auth <span class="badge">BMTT N01-G04</span></a></div>
+    <nav class="links">
+      <a href="/how-it-works.html">Cơ chế</a>
+      <a href="/attack-demo.html">Demo tấn công</a>
+      <a href="#" id="navLogout">Đăng xuất</a>
+    </nav>
+  </header>
+
+  <main class="container">
+    <div class="card">
+      <div style="display:flex; align-items:center; gap:16px;">
+        <div id="avatar"></div>
+        <div>
+          <h2 style="margin:0;">Khu vực bảo vệ</h2>
+          <p class="muted" style="margin:4px 0 0;">Chỉ truy cập được sau khi xác thực thành công qua khuôn mặt + Liveness.</p>
+        </div>
+      </div>
+      <div id="info" style="margin-top:18px;"></div>
+    </div>
+
+    <!-- Cập nhật thông tin cá nhân -->
+    <div class="card" style="margin-top:18px;">
+      <h2>⚙️ Cập nhật thông tin cá nhân</h2>
+      <p class="muted">Thay đổi họ tên hoặc đặt mật khẩu mới. Mật khẩu hiện tại bắt buộc khi đổi mật khẩu.</p>
+
+      <div class="grid-2">
+        <div class="field">
+          <label for="meFullName">Họ và tên</label>
+          <input id="meFullName" type="text" maxlength="64">
+        </div>
+        <div class="field">
+          <label for="meCurrentPassword">Mật khẩu hiện tại (chỉ cần khi đổi mật khẩu)</label>
+          <input id="meCurrentPassword" type="password" autocomplete="current-password">
+        </div>
+        <div class="field">
+          <label for="meNewPassword">Mật khẩu mới (để trống nếu không đổi)</label>
+          <input id="meNewPassword" type="password" autocomplete="new-password" placeholder="Tối thiểu 6 ký tự">
+        </div>
+      </div>
+
+      <button id="saveProfile" class="btn">Lưu thay đổi</button>
+      <span id="profileStatus" class="status muted" style="margin-left:10px;"></span>
+    </div>
+
+    <div class="card" style="margin-top:18px;">
+      <h2>🛡️ Ý nghĩa bảo mật (CIA)</h2>
+      <ul>
+        <li><strong>Confidentiality:</strong> Embedding 128 chiều của bạn được mã hóa AES-256-GCM trước khi lưu DB.</li>
+        <li><strong>Integrity:</strong> Mọi sự kiện đăng nhập / spoof bị chặn đều được ghi audit log.</li>
+        <li><strong>Availability:</strong> Rate limiter giữ hệ thống sẵn sàng trước brute-force.</li>
+      </ul>
+      <p class="muted" style="margin-top:8px;">
+        Xem chi tiết tại trang <a href="/how-it-works.html">Cơ chế hoạt động</a>.
+      </p>
+    </div>
+  </main>
+</body>
+</html>

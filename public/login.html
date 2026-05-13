@@ -1,0 +1,136 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Đăng nhập - Face Auth Demo</title>
+  <link rel="stylesheet" href="/css/style.css">
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <!-- face-api.js 0.22.2 bundle SAN TF.js 1.7 ben trong, lo qua window.faceapi.tf.
+       KHONG nap standalone tfjs them - se xung dot kernel registry voi bundle
+       cua face-api (TypeError: n is not a function khi model.execute). -->
+  <script defer src="https://cdn.jsdelivr.net/npm/face-api.js@0.22.2/dist/face-api.min.js"></script>
+  <script defer src="/js/utils.js"></script>
+  <script defer src="/js/nav.js"></script>
+  <script defer src="/js/passive-cnn.js"></script>
+  <script defer src="/js/liveness.js"></script>
+  <script defer src="/js/login.js"></script>
+</head>
+<body>
+  <header class="nav">
+    <div class="brand"><a href="/" style="color:inherit;text-decoration:none">Face Auth <span class="badge">BMTT N01-G04</span></a></div>
+    <nav class="links">
+      <a href="/how-it-works.html">Cơ chế</a>
+      <a href="/attack-demo.html">Demo tấn công</a>
+      <a href="/register.html">Đăng ký</a>
+    </nav>
+  </header>
+
+  <main class="container">
+    <div class="grid-2">
+      <div class="card">
+        <h2>Đăng nhập bằng khuôn mặt</h2>
+        <p class="muted">Quy trình: <strong>Tên đăng nhập + Mật khẩu</strong> &rarr; <strong>Liveness Challenge ngẫu nhiên</strong> &rarr; <strong>So khớp khuôn mặt</strong>.</p>
+
+        <!-- Banner cảnh báo khi admin tắt Liveness (chế độ demo tấn công).
+             Mặc định ẩn; login.js sẽ bật khi /api/public-config trả requireLiveness=false. -->
+        <div id="demoBanner" style="display:none; padding:12px 14px; margin: 8px 0 14px; border:1px solid var(--warn); background: rgba(251,191,36,0.08); border-radius:10px;">
+          <strong style="color: var(--warn);">⚠ DEMO MODE - Liveness Detection ĐÃ TẮT</strong>
+          <p class="muted" style="margin: 6px 0 0; font-size: 13px;">
+            Đây là chế độ minh chứng <strong>Phần 1 - Demo tấn công</strong> của báo cáo giữa kỳ:
+            hệ thống <strong>thiếu Liveness Detection</strong>, ảnh in / video phát lại có thể vượt qua xác thực.
+            Vào <a href="/admin.html">Trang quản trị</a> để bật lại Liveness.
+          </p>
+        </div>
+
+        <form id="form" onsubmit="return false;">
+          <div class="field">
+            <label for="username">Tên đăng nhập</label>
+            <input id="username" type="text" autocomplete="username" required>
+          </div>
+          <div class="field">
+            <label for="password">Mật khẩu</label>
+            <input id="password" type="password" autocomplete="current-password" required>
+          </div>
+
+          <div id="status" class="status muted">Đang chờ khởi tạo camera...</div>
+
+          <ul id="checklist" class="checklist" style="margin-top:14px;"></ul>
+
+          <div style="display:flex; gap:8px; margin-top:14px; flex-wrap:wrap;">
+            <button id="start" class="btn" disabled>Bắt đầu xác thực</button>
+            <a class="btn secondary" href="/register.html">Tạo tài khoản</a>
+          </div>
+          <div class="bar" style="margin-top:14px"><span id="bar" style="width:0%"></span></div>
+        </form>
+      </div>
+
+      <div class="card">
+        <div class="cam-wrap">
+          <video id="video" autoplay muted playsinline></video>
+          <canvas id="overlay"></canvas>
+          <div class="cam-overlay">
+            <div id="hint" class="challenge-banner">Đang chờ mở camera...</div>
+          </div>
+        </div>
+
+        <!-- Live metrics panel - hiển thị realtime trong khi Liveness chạy -->
+        <div id="metricsPanel" class="metrics-panel" style="display:none;">
+          <div class="metric"><span class="lbl">EAR</span><span class="val" id="m-ear">-</span><span class="sub">Eye Aspect Ratio</span></div>
+          <div class="metric"><span class="lbl">MAR</span><span class="val" id="m-mar">-</span><span class="sub">Mouth Aspect Ratio</span></div>
+          <div class="metric"><span class="lbl">Yaw</span><span class="val" id="m-yaw">-</span><span class="sub">Xoay trái/phải</span></div>
+          <div class="metric"><span class="lbl">Pitch</span><span class="val" id="m-pitch">-</span><span class="sub">Cúi/ngửa</span></div>
+          <div class="metric"><span class="lbl">Biểu cảm</span><span class="val" id="m-expr">-</span><span class="sub">Top expression</span></div>
+          <div class="metric"><span class="lbl">Detector</span><span class="val" id="m-score">-</span><span class="sub">Face score</span></div>
+        </div>
+
+        <!-- Passive CNN PAD panel - hien thi realtime score liveness theo CNN -->
+        <div id="cnnPanel" class="metrics-panel" style="display:none; margin-top:10px;">
+          <div class="metric" style="grid-column: span 2;">
+            <span class="lbl">CNN PAD (ResNet-34)</span>
+            <span class="val" id="cnn-status">Đang chờ frame đầu...</span>
+            <span class="sub">Passive Liveness - phương sai feature 128-D</span>
+          </div>
+          <div class="metric">
+            <span class="lbl">Frames</span>
+            <span class="val" id="cnn-frames">0</span>
+            <span class="sub">Đã phân tích</span>
+          </div>
+          <div class="metric">
+            <span class="lbl">Score</span>
+            <span class="val" id="cnn-score">-</span>
+            <span class="sub">0=tĩnh, 1=sống</span>
+          </div>
+          <div class="metric">
+            <span class="lbl">CNN variance</span>
+            <span class="val" id="cnn-mean">-</span>
+            <span class="sub">mean cos giữa các frame</span>
+          </div>
+          <div class="metric">
+            <span class="lbl">Texture sharpness</span>
+            <span class="val" id="cnn-texture">-</span>
+            <span class="sub">Laplacian variance trên face crop</span>
+          </div>
+          <div class="metric" style="grid-column: span 2;">
+            <span class="lbl">Color saturation (HSV)</span>
+            <span class="val" id="cnn-sat">-</span>
+            <span class="sub">Da thật: 0.08-0.45 ; Phone/screen thường ngoài range</span>
+          </div>
+        </div>
+
+        <!-- Performance panel - hiển thị sau khi đăng nhập xong -->
+        <div id="perfPanel" class="perf-panel" style="display:none;">
+          <h4 style="margin:0 0 8px;">Hiệu năng pipeline</h4>
+          <div id="perfRows"></div>
+          <p class="muted" style="font-size:12px; margin: 8px 0 0;">Tiêu chí đề bài: ≤ 2 giây tổng (trừ thời gian thực hiện thử thách).</p>
+        </div>
+
+        <p class="muted" style="margin-top:12px">
+          Liveness Detection sẽ yêu cầu bạn thực hiện <strong>chuỗi thử thách ngẫu nhiên</strong> (chớp mắt / cười / xoay đầu...).
+          Ảnh in hoặc video phát lại không thể đáp ứng được câu lệnh ngẫu nhiên &rarr; bị từ chối.
+        </p>
+      </div>
+    </div>
+  </main>
+</body>
+</html>

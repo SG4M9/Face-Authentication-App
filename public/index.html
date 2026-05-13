@@ -1,0 +1,105 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Face Auth Demo - BMTT N01 G04</title>
+  <link rel="stylesheet" href="/css/style.css">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono&display=swap" rel="stylesheet">
+  <script defer src="https://cdn.jsdelivr.net/npm/face-api.js@0.22.2/dist/face-api.min.js"></script>
+  <script defer src="/js/utils.js"></script>
+  <script defer src="/js/nav.js"></script>
+  <script defer src="/js/landing.js"></script>
+</head>
+<body>
+  <header class="nav">
+    <div class="brand">Face Auth <span class="badge">BMTT N01-G04</span></div>
+    <nav class="links">
+      <a href="/how-it-works.html">Cơ chế</a>
+      <a href="/attack-demo.html">Demo tấn công</a>
+      <a href="/register.html">Đăng ký</a>
+      <a href="/login.html">Đăng nhập</a>
+    </nav>
+  </header>
+
+  <section class="hero">
+    <h1>Xác thực khuôn mặt cho ứng dụng Web</h1>
+    <p>
+      Demo cuối kỳ - Đề tài 2 - Môn Nhập môn An toàn Thông tin (BMTT). Hệ thống đăng nhập bằng
+      khuôn mặt sử dụng <strong>face-api.js</strong> (FaceNet 128 chiều) kết hợp
+      <strong>Liveness Detection</strong> để chống tấn công giả mạo bằng ảnh in / phát lại video.
+    </p>
+    <div style="display:flex; gap:12px; justify-content:center; flex-wrap: wrap;">
+      <a class="btn" href="/register.html">Bắt đầu đăng ký</a>
+      <a class="btn secondary" href="/login.html">Đăng nhập bằng khuôn mặt</a>
+      <a class="btn secondary" href="/how-it-works.html">Tìm hiểu cơ chế</a>
+    </div>
+  </section>
+
+  <main class="container">
+    <!-- Live preview - bật webcam tùy chọn để xem face mesh trực tiếp -->
+    <div class="card live-preview-card">
+      <div class="grid-2" style="gap: 24px;">
+        <div>
+          <h2 style="margin-top:0;">🎥 Xem nhanh: Face Mesh trực tiếp</h2>
+          <p class="muted">
+            Bấm nút bên dưới để bật webcam và xem face-api.js phát hiện 68 điểm mốc trên khuôn mặt
+            bạn theo thời gian thực. Đây là <strong>nguyên liệu đầu vào</strong> cho mọi thuật toán
+            Liveness Detection (EAR chớp mắt, head pose, MAR mở miệng).
+          </p>
+          <div style="display:flex; gap:8px; flex-wrap:wrap;">
+            <button id="startPreview" class="btn">Bật webcam</button>
+            <button id="stopPreview" class="btn secondary" style="display:none;">Tắt</button>
+          </div>
+          <p class="muted" id="previewStatus" style="margin-top:10px;">Webcam tắt - không có dữ liệu nào được gửi đi.</p>
+          <ul class="muted" style="font-size:13px; line-height:1.6;">
+            <li>Mọi xử lý chạy <strong>trong trình duyệt của bạn</strong> - không upload lên server.</li>
+            <li>Models tải về 1 lần (~2.8 MB), cache cho lần sau.</li>
+            <li>Tắt webcam bất cứ lúc nào - track sẽ dừng ngay.</li>
+          </ul>
+        </div>
+        <div class="cam-wrap" style="aspect-ratio: 4/3; min-height: 240px;">
+          <video id="previewVideo" autoplay muted playsinline></video>
+          <canvas id="previewCanvas"></canvas>
+          <div class="cam-overlay">
+            <div id="previewBanner" class="challenge-banner" style="display:none;">Đang bật...</div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="grid-2" style="margin-top: 18px;">
+      <div class="feature">
+        <h3>1. Face Detection &amp; Recognition</h3>
+        <p>Tiny Face Detector phát hiện khuôn mặt, FaceLandmark68 trích xuất 68 điểm mốc, FaceRecognition tạo embedding 128 chiều để so khớp danh tính.</p>
+      </div>
+      <div class="feature">
+        <h3>2. Liveness Detection</h3>
+        <p>Challenge-Response ngẫu nhiên: chớp mắt (EAR), nụ cười (FaceExpression), xoay đầu (head pose), há miệng (MAR). Thứ tự thay đổi mỗi lượt đăng nhập.</p>
+      </div>
+      <div class="feature">
+        <h3>3. Privacy by Design</h3>
+        <p>Không lưu ảnh gốc. Face embedding mã hóa <code>AES-256-GCM</code> trước khi lưu SQLite. Mật khẩu hash bằng <code>bcrypt</code>.</p>
+      </div>
+      <div class="feature">
+        <h3>4. Defense in Depth</h3>
+        <p>MFA: Mật khẩu (something you know) + Khuôn mặt (something you are) + Liveness (something you do). Audit log đầy đủ, rate limiting, account lockout.</p>
+      </div>
+    </div>
+
+    <div class="card" style="margin-top: 24px;">
+      <h2>📋 Kịch bản demo</h2>
+      <ol>
+        <li><strong>Phần 1 - Demo tấn công (REQUIRE_LIVENESS=false):</strong> Đăng ký tài khoản, sau đó tắt Liveness ở trang Quản trị, in ảnh chân dung và đăng nhập thành công &rarr; minh chứng lỗ hổng khi thiếu PAD.</li>
+        <li><strong>Phần 2 - Demo phòng thủ (REQUIRE_LIVENESS=true):</strong> Bật lại Liveness, lặp lại tấn công ở trên &rarr; hệ thống từ chối vì ảnh tĩnh không chớp mắt / không xoay được đầu theo thử thách ngẫu nhiên.</li>
+      </ol>
+      <p class="muted">Cũng có thể kiểm tra nhanh các attack vector qua trang <a href="/attack-demo.html"><strong>Demo tấn công tự động</strong></a> mà không cần webcam.</p>
+      <p class="muted">Nhóm 4: Trần Gia Hưng (52300200) - Nguyễn Minh Hưng (52300199) - Nguyễn Đăng Khoa (52300209). GVHD: TS. Huỳnh Ngọc Tú.</p>
+    </div>
+  </main>
+
+  <div class="footer">&copy; 2026 - BMTT N01 G04 - Đề tài 2: Face Authentication for Web Applications</div>
+</body>
+</html>

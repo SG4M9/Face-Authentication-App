@@ -1,0 +1,159 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Quản trị - Face Auth Demo</title>
+  <link rel="stylesheet" href="/css/style.css">
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <script defer src="/js/utils.js"></script>
+  <script defer src="/js/nav.js"></script>
+  <script defer src="/js/admin.js"></script>
+</head>
+<body>
+  <header class="nav">
+    <div class="brand"><a href="/" style="color:inherit;text-decoration:none">Face Auth <span class="badge">BMTT N01-G04</span></a></div>
+    <nav class="links">
+      <a href="/how-it-works.html">Cơ chế</a>
+      <a href="/attack-demo.html">Demo tấn công</a>
+      <a href="/dashboard.html">Bảng điều khiển</a>
+      <a href="#" id="navLogout">Đăng xuất</a>
+    </nav>
+  </header>
+
+  <main class="container">
+    <!-- Stats overview -->
+    <div id="statsGrid" class="stats-grid"></div>
+
+    <div class="card">
+      <h2>Cấu hình hệ thống</h2>
+      <p class="muted">
+        Bật / tắt <strong>Liveness Detection</strong> để demo phần tấn công (ảnh in / video phát lại)
+        và phần phòng thủ - đúng theo hai phần trong yêu cầu đề bài.
+      </p>
+
+      <div class="grid-2">
+        <div class="field">
+          <label>Yêu cầu Liveness Detection (Active)</label>
+          <select id="liveness">
+            <option value="true">Bật (yêu cầu Liveness)</option>
+            <option value="false">Tắt (cho demo tấn công)</option>
+          </select>
+        </div>
+        <div class="field">
+          <label>Ngưỡng so khớp khuôn mặt (Euclidean)</label>
+          <input id="threshold" type="number" min="0.20" max="1.20" step="0.01">
+        </div>
+        <div class="field">
+          <label>Passive CNN PAD (ResNet-34)</label>
+          <select id="cnnPad">
+            <option value="true">Bật (face descriptor variance)</option>
+            <option value="false">Tắt</option>
+          </select>
+        </div>
+        <div class="field">
+          <label>Ngưỡng CNN variance (mean cosine distance)</label>
+          <input id="cnnPadThreshold" type="number" min="0.0001" max="0.01" step="0.0001">
+        </div>
+        <div class="field">
+          <label>Texture min (Laplacian variance ≥)</label>
+          <input id="cnnPadTextureThreshold" type="number" min="0" max="20000" step="50">
+        </div>
+        <div class="field">
+          <label>Texture max (Laplacian variance ≤)</label>
+          <input id="cnnPadTextureMax" type="number" min="100" max="20000" step="50">
+        </div>
+        <div class="field">
+          <label>Saturation min (HSV ≥)</label>
+          <input id="cnnPadSatMin" type="number" min="0" max="0.5" step="0.01">
+        </div>
+        <div class="field">
+          <label>Saturation max (HSV ≤)</label>
+          <input id="cnnPadSatMax" type="number" min="0.05" max="1" step="0.01">
+        </div>
+        <div class="field" style="grid-column: span 2;">
+          <label>Strict mode (signal BẮT BUỘC pass, không tính vote)</label>
+          <div style="display:flex; gap:16px; padding:6px 0;">
+            <label style="display:inline-flex; align-items:center; gap:6px; font-weight:normal;">
+              <input id="cnnPadCnnStrict" type="checkbox"> CNN variance strict
+            </label>
+            <label style="display:inline-flex; align-items:center; gap:6px; font-weight:normal;">
+              <input id="cnnPadTextureStrict" type="checkbox"> Texture strict
+            </label>
+            <label style="display:inline-flex; align-items:center; gap:6px; font-weight:normal;">
+              <input id="cnnPadSatStrict" type="checkbox"> Saturation strict
+            </label>
+          </div>
+        </div>
+      </div>
+      <p class="muted" style="font-size:13px; margin-top:0;">
+        <strong>Passive CNN PAD - Hybrid logic:</strong> Signal nào tick "strict" BẮT BUỘC pass (1 strict fail → reject ngay).
+        Các signal KHÔNG strict dùng majority voting (≥ ⌈n/2⌉ phải pass).<br>
+        • <strong>Không tick gì</strong>: 3 signal vote, cần ≥ 2/3 pass (lighting-tolerant)<br>
+        • <strong>Tick texture strict</strong>: texture phải pass + ít nhất 1/2 trong (CNN, sat) pass<br>
+        • <strong>Tick cả 3 strict</strong>: tất cả phải pass (AND-gate strict - như security mode)<br>
+        Saturation thường lighting-sensitive nhất → KHÔNG nên tick strict nếu nhiều user đăng nhập ở nhiều môi trường.
+      </p>
+      <button id="save" class="btn">Lưu cấu hình</button>
+      <span id="cfgStatus" class="status muted" style="margin-left:10px"></span>
+    </div>
+
+    <div class="card" style="margin-top:18px;">
+      <h2>Danh sách người dùng</h2>
+      <p class="muted" style="margin-top:0;">
+        Tài khoản <span class="status ok">admin</span> được miễn lockout (không bị khóa khi nhập sai nhiều lần).
+      </p>
+      <div class="table-scroll">
+        <table id="users">
+          <thead>
+            <tr>
+              <th>ID</th><th>Tên đăng nhập</th><th>Họ tên</th><th>Vai trò</th>
+              <th>Tạo lúc</th><th>Đăng nhập gần nhất</th><th>Sai</th><th>Trạng thái</th><th>Hành động</th>
+            </tr>
+          </thead>
+          <tbody></tbody>
+        </table>
+      </div>
+    </div>
+
+    <div class="card" style="margin-top:18px;">
+      <h2>Nhật ký kiểm toán (200 sự kiện gần nhất)</h2>
+      <div class="table-scroll">
+        <table id="audit">
+          <thead><tr><th>Thời gian</th><th>Hành động</th><th>Người dùng</th><th>OK</th><th>IP</th><th>Chi tiết</th></tr></thead>
+          <tbody></tbody>
+        </table>
+      </div>
+    </div>
+  </main>
+
+  <!-- Modal sửa user -->
+  <div id="editModal" class="modal" style="display:none">
+    <div class="modal-card">
+      <h3 style="margin-top:0">Sửa thông tin người dùng</h3>
+      <p class="muted" id="editTarget" style="margin:0 0 14px"></p>
+
+      <div class="field">
+        <label>Họ và tên</label>
+        <input id="editFullName" type="text" maxlength="64">
+      </div>
+      <div class="field">
+        <label>Vai trò</label>
+        <select id="editRole">
+          <option value="user">user</option>
+          <option value="admin">admin</option>
+        </select>
+      </div>
+      <div class="field">
+        <label>Mật khẩu mới (để trống nếu không đổi)</label>
+        <input id="editPassword" type="password" autocomplete="new-password" placeholder="Tối thiểu 6 ký tự">
+      </div>
+
+      <div style="display:flex; gap:8px; justify-content:flex-end; margin-top:8px;">
+        <button class="btn secondary" id="editCancel">Hủy</button>
+        <button class="btn" id="editSave">Lưu thay đổi</button>
+      </div>
+    </div>
+  </div>
+</body>
+</html>
